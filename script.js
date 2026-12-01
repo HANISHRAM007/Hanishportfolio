@@ -265,10 +265,17 @@
     }
   });
 
+  /* ---------- Particle theme (default) ---------- */
+  document.body.classList.remove('theme-purple');
+  document.body.classList.add('theme-particle');
+  document.body.dataset.theme = 'particle';
+  const themeMeta = $('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute('content', '#060608');
+
   /* ---------- Theme dock (Particle / Ember / Cosmic Purple) ---------- */
+  /*
   const THEME_STORAGE_KEY = 'portfolio-theme-mode';
   const THEMES = { particle: '#060608', ember: '#101010', purple: '#0c0817' };
-  const themeMeta = $('meta[name="theme-color"]');
   const dockButtons = $$('[data-theme-choice]');
 
   function applyTheme(name, persist) {
@@ -279,7 +286,7 @@
     dockButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.themeChoice === name)));
     if (themeMeta) themeMeta.setAttribute('content', THEMES[name]);
     if (persist) {
-      try { localStorage.setItem(THEME_STORAGE_KEY, name); } catch (e) { /* storage blocked */ }
+      try { localStorage.setItem(THEME_STORAGE_KEY, name); } catch (e) { }
     }
     window.dispatchEvent(new CustomEvent('themechange', { detail: name }));
   }
@@ -294,8 +301,9 @@
     } else {
       savedTheme = stored || 'particle';
     }
-  } catch (e) { /* storage blocked */ }
+  } catch (e) { }
   applyTheme(savedTheme, false);
   dockButtons.forEach(btn => btn.addEventListener('click', () => applyTheme(btn.dataset.themeChoice, true)));
+  */
 
 })();

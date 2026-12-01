@@ -483,18 +483,39 @@ body.theme-particle .floating-badge {
 }
 
 @keyframes floatSlow {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
 }
 
 @keyframes floatReverse {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(10px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(10px);
+  }
 }
 
 @keyframes floatDelayed {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 .float-slow {
@@ -512,9 +533,17 @@ body.theme-particle .floating-badge {
 }
 
 @media (max-width: 960px) {
-  .badge-top-right { right: -16px; }
-  .badge-bottom-left { left: -16px; }
-  .badge-bottom-right { right: -8px; }
+  .badge-top-right {
+    right: -16px;
+  }
+
+  .badge-bottom-left {
+    left: -16px;
+  }
+
+  .badge-bottom-right {
+    right: -8px;
+  }
 }
 
 @media (max-width: 768px) {
@@ -632,8 +661,13 @@ body.theme-particle .tech-marquee {
 }
 
 @keyframes marqueeScroll {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-50%, 0, 0); }
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 
 @media (max-width: 520px) {
@@ -641,10 +675,12 @@ body.theme-particle .tech-marquee {
     padding: 10px 0;
     margin: 4px 0 16px;
   }
+
   .marquee-group {
     gap: 22px;
     padding-right: 22px;
   }
+
   .marquee-group span {
     font-size: .74rem;
     gap: 7px;
@@ -810,7 +846,13 @@ body.theme-particle .tech-marquee {
 .section-title+.section-sub {
   margin-top: 0;
 }
-.project-links .btn { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+.project-links .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
 
 .projects-grid {
   display: grid;
@@ -1839,7 +1881,8 @@ main {
 /* ---------- Aspect-ratio aware layout ---------- */
 /* Wide/short screens (laptops, landscape tablets): the 100vh hero is taller
    than the viewport leaves room for, so size it to what's actually visible. */
-@media (orientation: landscape) and (max-aspect-ratio: 16/8), (max-height: 480px) and (orientation: landscape) {
+@media (orientation: landscape) and (max-aspect-ratio: 16/8),
+(max-height: 480px) and (orientation: landscape) {
   .hero {
     min-height: auto;
     padding: 96px 0 48px;
@@ -1970,6 +2013,7 @@ main {
 
 /* On small mobile phones (<= 520px): align and space the floating buttons */
 @media (max-width: 520px) {
+
   .back-to-top,
   .mobile-resume-btn {
     right: 16px !important;
@@ -2173,8 +2217,8 @@ body.theme-purple {
 }
 
 .hero-text,
-.about-grid > *,
-.contact-grid > * {
+.about-grid>*,
+.contact-grid>* {
   min-width: 0;
 }
 
@@ -2232,7 +2276,8 @@ body.theme-purple {
 
   .field input,
   .field textarea {
-    font-size: 16px; /* stops iOS zooming into inputs */
+    font-size: 16px;
+    /* stops iOS zooming into inputs */
   }
 }
 
@@ -2259,7 +2304,7 @@ body.theme-purple {
   pointer-events: none;
 }
 
-.systems-copy > * {
+.systems-copy>* {
   pointer-events: auto;
 }
 
@@ -2439,11 +2484,19 @@ body.theme-purple {
 }
 
 @keyframes drag-swing {
-  0%, 100% { transform: translateX(-7px); }
-  50% { transform: translateX(7px); }
+
+  0%,
+  100% {
+    transform: translateX(-7px);
+  }
+
+  50% {
+    transform: translateX(7px);
+  }
 }
 
 @media (max-width: 900px) {
+
   .systems-copy,
   .systems-stage {
     grid-area: auto;
@@ -2469,7 +2522,8 @@ body.theme-purple {
   }
 }
 
-/* ---------- Theme dock ---------- */
+/* ---------- Theme dock (commented out) ---------- */
+/*
 .theme-dock {
   position: fixed;
   left: 50%;
@@ -2571,6 +2625,7 @@ body.theme-purple {
     gap: 2px;
   }
 }
+*/
 
 /* ---------- Hidden unless the Particle theme is on ---------- */
 .scroll-rail,
@@ -2690,7 +2745,9 @@ body.theme-particle .navbar .logo span::after {
 }
 
 @keyframes caret {
-  50% { opacity: 0; }
+  50% {
+    opacity: 0;
+  }
 }
 
 body.theme-particle .navbar .nav-link {
@@ -2966,6 +3023,7 @@ body.theme-particle .sys-label {
 }
 
 /* Theme dock in the Particle theme (white active pill, like the reference) */
+/*
 body.theme-particle .theme-dock {
   background: linear-gradient(145deg, #131319, #0b0b0f);
 }
@@ -2975,6 +3033,7 @@ body.theme-particle .dock-btn[aria-pressed="true"] {
   color: #0a0a0d;
   box-shadow: 0 0 0 3px rgba(255, 255, 255, .04);
 }
+*/
 
 /* Smooth performant reveal animation */
 body.theme-particle .reveal {
@@ -3051,8 +3110,10 @@ body.theme-particle .reveal.visible {
    ======================================================== */
 
 @media (max-width: 768px) {
+
   /* Enforce mobile containment and zero horizontal overflow */
-  html, body {
+  html,
+  body {
     overflow-x: hidden !important;
     max-width: 100vw !important;
   }
@@ -3119,6 +3180,7 @@ body.theme-particle .reveal.visible {
 }
 
 @media (max-width: 520px) {
+
   /* Precision gutters on standard phones */
   .container {
     width: min(100% - 28px, 1140px) !important;
@@ -3352,7 +3414,8 @@ body.theme-particle .reveal.visible {
 
   .field input,
   .field textarea {
-    font-size: 16px !important; /* Prevents auto-zoom on iOS */
+    font-size: 16px !important;
+    /* Prevents auto-zoom on iOS */
     padding: 12px 14px !important;
     border-radius: 12px !important;
   }
@@ -3385,6 +3448,7 @@ body.theme-particle .reveal.visible {
   }
 
   /* Floating UI Controls: Dock (bottom-left) and Action Buttons (bottom-right) */
+  /*
   .theme-dock {
     left: 14px !important;
     bottom: 14px !important;
@@ -3398,6 +3462,7 @@ body.theme-particle .reveal.visible {
     height: 38px !important;
     font-size: .95rem !important;
   }
+  */
 
   .back-to-top {
     right: 14px !important;
