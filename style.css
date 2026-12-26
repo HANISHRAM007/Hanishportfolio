@@ -2310,6 +2310,11 @@ body.theme-purple {
 
 /* soft dark scrim so the copy stays readable over the particles */
 @media (min-width: 901px) {
+  /* tall enough for the project card above the heading */
+  .systems-inner .systems-stage {
+    height: clamp(640px, 82vh, 780px);
+  }
+
   .systems-copy {
     position: relative;
   }
@@ -2355,11 +2360,47 @@ body.theme-purple {
   font-weight: 600;
 }
 
-/* what travels between the selected service and the hub */
-.sys-flow {
+/* Project card: how the selected service was used */
+.sys-card {
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: start;
+  z-index: 2;
+  width: 340px;
+  max-width: 100%;
+  padding-left: 16px;
+  border-left: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+.sys-card-title {
+  font-size: 1.05rem;
+  margin-bottom: 8px;
+}
+
+.sys-card-list {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+
+.sys-card-list strong,
+.sys-card-list span {
   display: block;
-  margin-top: 4px;
+}
+
+.sys-card-list strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sys-card-list .sys-card-with {
   color: var(--muted);
+  font-size: .76rem;
 }
 
 .sys-dot {
@@ -2507,6 +2548,19 @@ body.theme-purple {
   .systems-copy,
   .systems-stage {
     grid-area: auto;
+  }
+
+  .systems-stage .drag-hint {
+    bottom: -52px;
+  }
+
+  .sys-card {
+    grid-area: auto;
+    width: 100%;
+    min-height: 250px;
+    margin-top: 16px;
+    padding-left: 0;
+    border-left: 0;
   }
 
   .systems-copy {

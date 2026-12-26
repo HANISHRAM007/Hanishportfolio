@@ -44,40 +44,62 @@
     const canvas = stage.querySelector('canvas');
     const ctx = canvas.getContext('2d');
     const layer = stage.querySelector('.sys-labels');
-    const infoText = document.getElementById('systemsInfoText');
-    const defaultInfo = infoText ? infoText.textContent : '';
+    const card = document.getElementById('systemsCard');
 
     const deg = d => (d * Math.PI) / 180;
     const at = (angle, r, y) => ({ x: Math.cos(deg(angle)) * r, y, z: Math.sin(deg(angle)) * r });
 
-    // Node 0 is the hub. The services sit evenly on one circle around it, grouped
-    // so related ones are neighbours. `flow` is what travels along the spoke.
+    // Node 0 is the hub. The services sit evenly on one circle around it, grouped so
+    // related ones are neighbours. `flow` is what travels along the spoke and `used`
+    // says what the service did in each project.
     const HUB = 0, RADIUS = 1.35;
     const NODES = [
-      { name: '.NET Core API', s: 0.2, flow: 'requests in, responses out', info: '.NET Core REST APIs with Dapper: the hub every app and integration talks to.' },
-      { name: 'Flutter App', s: 0.12, flow: 'visits & records', info: 'Dhrishti: the patient-facing Flutter app for records, visits and treatment history.' },
-      { name: 'EMR', s: 0.12, flow: 'clinical records', info: 'Hospital EMR integration, so clinical records stay in sync with the app.' },
-      { name: 'SQL Server', s: 0.12, flow: 'queries & results', info: 'SQL Server / PostgreSQL behind Dapper, with queries tuned for high-traffic endpoints.' },
-      { name: 'EC2 · VPC', s: 0.12, flow: 'private network traffic', info: 'EC2 in a custom VPC: public app tier, private database tier (CloudBase).' },
-      { name: 'DynamoDB', s: 0.12, flow: 'CRUD items', info: 'DynamoDB for the serverless CRUD API, chosen over RDS for scale.' },
-      { name: 'Lambda', s: 0.12, flow: 'function calls', info: '.NET and Python Lambda functions: serverless compute that scales with load.' },
-      { name: 'API Gateway', s: 0.12, flow: 'HTTP requests', info: 'API Gateway in front of serverless Lambda APIs (v1/v2 proxy integrations).' },
-      { name: 'S3', s: 0.12, flow: 'photo backups', info: 'S3 storage for automatic, deduplicated photo backup (NimbusSync).' },
-      { name: 'Cognito', s: 0.12, flow: 'sign-in tokens', info: 'Cognito user and identity pools securing NimbusSync photo backups.' }
+      { name: '.NET Core API', s: 0.2, flow: 'requests in, responses out', used: {
+        'Dhrishti': 'REST APIs linking the patient app to hospital systems.',
+        'EyeNotes': 'Backend modules for diagnosis, medication and registration.',
+        'Serverless CRUD API': 'The same .NET skills, deployed on AWS Lambda.' } },
+      { name: 'Flutter App', s: 0.12, flow: 'visits & records', used: {
+        'Dhrishti': 'Patients open their visits, treatment history and records.',
+        'NimbusSync': 'Cross-platform app that backs up photos in the background.' } },
+      { name: 'EMR', s: 0.12, flow: 'clinical records', used: {
+        'Dhrishti': 'Integrated through the .NET Core APIs, so patients can see their own medical records.' } },
+      { name: 'SQL Server', s: 0.12, flow: 'queries & results', used: {
+        'Dhrishti': 'Read through Dapper, with queries tuned for busy endpoints.',
+        'EyeNotes': 'Data access for the clinical modules, also through Dapper.' } },
+      { name: 'EC2 · VPC', s: 0.12, flow: 'private network traffic', used: {
+        'CloudBase': 'React frontend in a public subnet, MariaDB in a private one, with least-privilege security groups between them.' } },
+      { name: 'DynamoDB', s: 0.12, flow: 'CRUD items', used: {
+        'Serverless CRUD API': 'Stores every record. Chosen over RDS because it scales better with Lambda.' } },
+      { name: 'Lambda', s: 0.12, flow: 'function calls', used: {
+        'CloudBase': 'Python function serving the database console\'s REST API.',
+        'Serverless CRUD API': '.NET function handling create, read, update and delete.' } },
+      { name: 'API Gateway', s: 0.12, flow: 'HTTP requests', used: {
+        'CloudBase': 'Exposes the Python Lambda as a REST API.',
+        'Serverless CRUD API': 'Passes HTTP requests to the .NET Lambda.' } },
+      { name: 'S3', s: 0.12, flow: 'photo backups', used: {
+        'NimbusSync': 'Stores the backed-up photos. Deduplication avoids uploading the same one twice.' } },
+      { name: 'Cognito', s: 0.12, flow: 'sign-in tokens', used: {
+        'NimbusSync': 'User Pool signs people in; Identity Pool gives the app IAM-scoped access.' } }
     ];
+    // Services that share at least one project with service i
+    const partners = NODES.map((n, i) => NODES.map((m, k) => k)
+      .filter(k => k !== i && Object.keys(n.used).some(p => p in NODES[k].used)));
     NODES.forEach((n, i) => {
       n.p = i === HUB ? { x: 0, y: 0.06, z: 0 } : at((i - 1) * (360 / (NODES.length - 1)), RADIUS, 0);
     });
-    // One spoke per service, then a few short links between direct neighbours
-    const EDGES = NODES.slice(1).map((n, i) => [i + 1, HUB]).concat([[7, 6], [6, 5], [9, 8], [1, 9]]);
+    // One spoke per service, then the outer web thread between neighbours
+    const SPOKES = NODES.length - 1;
+    const EDGES = NODES.slice(1).map((n, i) => [i + 1, HUB])
+      .concat(NODES.slice(1).map((n, i) => [i + 1, (i + 1) % SPOKES + 1]));
 
-    // Edge curves: spokes arch gently upward, neighbour links follow the circle
+    // Edge curves: spokes arch gently upward, web threads sag towards the hub
+    const SAG = 0.82;
     const curves = EDGES.map(([a, b]) => {
       const A = NODES[a].p, B = NODES[b].p;
       const spoke = b === HUB;
       const len = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z);
       const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, mz = (A.z + B.z) / 2;
-      const out = spoke ? 1 : 1.13;
+      const out = spoke ? 1 : SAG;
       return { A, B, len, spoke, C: { x: mx * out, y: my + (spoke ? 0.2 : 0), z: mz * out } };
     });
 
@@ -88,13 +110,24 @@
         const off = (e * 0.37) % 1;
         for (let k = 0; k < n; k++) packets.push({ e, dir, speed, off: off + k / n });
       };
-      if (c.spoke) { add(3, 1, 0.17); add(2, -1, 0.13); } else add(1, 1, 0.16);
+      if (c.spoke) { add(3, 1, 0.17); add(2, -1, 0.13); }
+      else if (partners[EDGES[e][0]].includes(EDGES[e][1])) add(1, 1, 0.16);
     });
     const TRAIL = 12;
     const bez = (c, t, k) => {
       const u = 1 - t;
       return u * u * c.A[k] + 2 * u * t * c.C[k] + t * t * c.B[k];
     };
+
+    // Inner web threads: rings strung from spoke to spoke (t = position along the spoke)
+    const threads = [];
+    [0.16, 0.31, 0.45, 0.58, 0.7].forEach(t => {
+      const pts = curves.slice(0, SPOKES).map(c => ({ x: bez(c, t, 'x'), y: bez(c, t, 'y'), z: bez(c, t, 'z') }));
+      pts.forEach((A, i) => {
+        const B = pts[(i + 1) % SPOKES];
+        threads.push({ A, B, t, spoke: i, C: { x: (A.x + B.x) / 2 * SAG, y: (A.y + B.y) / 2, z: (A.z + B.z) / 2 * SAG } });
+      });
+    });
 
     // Particle buffers
     let N = 0, px, py, pz, kind, ref, tt, ph, sz;
@@ -115,6 +148,12 @@
           const t = Math.random();
           const j = 0.007;
           list.push([bez(c, t, 'x') + gauss() * j, bez(c, t, 'y') + gauss() * j, bez(c, t, 'z') + gauss() * j, 1, e, t]);
+        }
+      });
+      // Dew drops where the web threads meet the spokes
+      threads.forEach(({ A, t, spoke }) => {
+        for (let k = 0; k < Math.round(q * 7); k++) {
+          list.push([A.x + gauss() * 0.012, A.y + gauss() * 0.012, A.z + gauss() * 0.012, 1, spoke, t]);
         }
       });
       // Small halo that marks the hub
@@ -144,7 +183,7 @@
     function refreshColors() {
       const base = readColor('--particle', '#d6d6de');
       const accent = readColor('--accent', '#7b78ff');
-      lineStyle = rgba(base, 0.13);
+      lineStyle = rgba(base, 0.17);
       lineHot = rgba(accent, 0.6);
       textStyle = rgba(base, 0.95);
       styles = LEVELS.map(a => rgba(base, a)).concat(LEVELS.map(a => rgba(accent, Math.min(1, a + 0.08))));
@@ -156,7 +195,7 @@
       b.type = 'button';
       b.className = 'sys-label';
       b.textContent = n.name;
-      b.setAttribute('aria-describedby', 'systemsInfoText');
+      b.setAttribute('aria-describedby', 'systemsCard');
       b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { labelHover = true; setActive(i); } });
       b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { labelHover = false; setActive(-1); } });
       b.addEventListener('focus', () => setActive(i));
@@ -178,33 +217,44 @@
     let labelFont = '';
     const edgeHot = new Uint8Array(curves.length);
 
+    // Project card: what the service did in each project and what it worked with
+    function el(tag, cls, text) {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text) n.textContent = text;
+      return n;
+    }
+    function showCard(i) {
+      if (!card) return;
+      const list = el('ul', 'sys-card-list');
+      Object.entries(NODES[i].used).forEach(([project, text]) => {
+        const li = el('li');
+        li.append(el('strong', '', project), el('span', '', text));
+        const mates = partners[i].filter(k => project in NODES[k].used).map(k => NODES[k].name);
+        if (mates.length) li.append(el('span', 'sys-card-with', 'With ' + mates.join(', ')));
+        list.append(li);
+      });
+      card.replaceChildren(el('h3', 'sys-card-title', NODES[i].name), list);
+    }
+
     function setActive(i) {
       if (i === active) return;
       active = i;
       linked = new Set();
       edgeHot.fill(0);
       if (i >= 0) {
-        linked.add(i);
-        EDGES.forEach(([a, b], e) => { if (a === i || b === i) { edgeHot[e] = 1; linked.add(a); linked.add(b); } });
+        linked = new Set([i, HUB].concat(partners[i]));
+        // 2 = the service's own spoke, 1 = spokes of the services it worked with
+        for (let e = 0; e < SPOKES; e++) {
+          if (e + 1 === i) edgeHot[e] = 2;
+          else if (partners[i].includes(e + 1)) edgeHot[e] = 1;
+        }
       }
       labels.forEach((l, k) => {
         l.classList.toggle('is-active', k === i);
         l.classList.toggle('is-dim', i >= 0 && !linked.has(k));
       });
-      if (infoText) {
-        infoText.innerHTML = '';
-        if (i >= 0) {
-          const strong = document.createElement('strong');
-          strong.textContent = NODES[i].name + ': ';
-          infoText.append(strong, NODES[i].info.replace(/^[^:]+:\s*/, ''));
-          const flow = document.createElement('span');
-          flow.className = 'sys-flow';
-          flow.textContent = 'Flow: ' + NODES[i].flow;
-          infoText.append(flow);
-        } else {
-          infoText.textContent = defaultInfo;
-        }
-      }
+      showCard(i < 0 ? HUB : i);
       kick();
     }
 
@@ -222,9 +272,9 @@
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const wide = w > 900;
-      cx = wide ? w * 0.68 : w * 0.5;
+      cx = wide ? w * 0.69 : w * 0.5;
       cy = h * (wide ? 0.43 : 0.5);
-      scale = Math.min(wide ? w * 0.6 : w, h * 1.3) * (wide ? 0.33 : 0.27);
+      scale = Math.min(wide ? w * 0.6 : w, h * 1.3) * (wide ? 0.31 : 0.27);
       if (!wide && !sized) pitch = 0.95; // narrow screens: look from higher up so labels fit
       sized = true;
       measure();
@@ -328,10 +378,21 @@
           if (k) ctx.lineTo(P.x, P.y); else ctx.moveTo(P.x, P.y);
         }
         ctx.globalAlpha = hasActive && !edgeHot[e] ? 0.4 : 1;
-        ctx.strokeStyle = edgeHot[e] ? lineHot : lineStyle;
-        ctx.lineWidth = edgeHot[e] ? 1.4 : 1;
+        ctx.strokeStyle = edgeHot[e] === 2 ? lineHot : lineStyle;
+        ctx.lineWidth = edgeHot[e] === 2 ? 1.4 : 1;
         ctx.stroke();
       });
+      ctx.strokeStyle = lineStyle;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = hasActive ? 0.55 : 1;
+      ctx.beginPath();
+      threads.forEach(c => {
+        for (let k = 0; k <= 8; k++) {
+          const P = onCurve(c, k / 8);
+          if (k) ctx.lineTo(P.x, P.y); else ctx.moveTo(P.x, P.y);
+        }
+      });
+      ctx.stroke();
       ctx.globalAlpha = 1;
       for (let b = 0; b < 10; b++) {
         if (b === 5) ctx.globalCompositeOperation = 'lighter';
@@ -345,6 +406,7 @@
 
       // Project node centres; labels sit on the outer side of each service, away from the hub
       const H = project(NODES[HUB].p.x, NODES[HUB].p.y, NODES[HUB].p.z);
+      const minX = w > 900 ? w * 0.36 : 2; // keep labels off the heading on wide screens
       NODES.forEach((n, i) => {
         const Q = project(n.p.x, n.p.y, n.p.z);
         const P = proj[i];
@@ -355,7 +417,7 @@
           const dx = P.x - H.x, dy = P.y - H.y, m = Math.hypot(dx, dy) || 1;
           ux = dx / m; uy = dy / m;
         }
-        const lx = clamp(P.x + ux * (P.r + size[i].w), size[i].w + 2, w - size[i].w - 2);
+        const lx = clamp(P.x + ux * (P.r + size[i].w), size[i].w + minX, w - size[i].w - 2);
         const ly = clamp(P.y + uy * (P.r + size[i].h + 4), size[i].h + 2, h - size[i].h - 2);
         const l = labels[i];
         l.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -50%)`;
@@ -429,6 +491,7 @@
     });
 
     refreshColors();
+    showCard(HUB);
     if ('ResizeObserver' in window) new ResizeObserver(resize).observe(stage);
     else window.addEventListener('resize', resize);
     resize();
