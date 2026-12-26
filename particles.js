@@ -50,34 +50,47 @@
     const deg = d => (d * Math.PI) / 180;
     const at = (angle, r, y) => ({ x: Math.cos(deg(angle)) * r, y, z: Math.sin(deg(angle)) * r });
 
+    // Node 0 is the hub. The services sit evenly on one circle around it, grouped
+    // so related ones are neighbours. `flow` is what travels along the spoke.
+    const HUB = 0, RADIUS = 1.35;
     const NODES = [
-      { name: '.NET Core API', p: { x: 0, y: 0.05, z: 0 }, s: 0.2, info: '.NET Core REST APIs with Dapper: the hub every app and integration talks to.' },
-      { name: 'Flutter App', p: at(95, 0.55, 0.95), s: 0.13, info: 'Dhrishti: the patient-facing Flutter app for records, visits and treatment history.' },
-      { name: 'SQL Server', p: at(160, 1.35, 0.25), s: 0.15, info: 'SQL Server / PostgreSQL behind Dapper, with queries tuned for high-traffic endpoints.' },
-      { name: 'EMR', p: at(20, 1.35, 0.3), s: 0.13, info: 'Hospital EMR integration, so clinical records stay in sync with the app.' },
-      { name: 'API Gateway', p: at(-35, 1.35, -0.25), s: 0.12, info: 'API Gateway in front of serverless Lambda APIs (v1/v2 proxy integrations).' },
-      { name: 'Lambda', p: at(-90, 1.3, -0.45), s: 0.14, info: '.NET and Python Lambda functions: serverless compute that scales with load.' },
-      { name: 'DynamoDB', p: at(-150, 1.35, -0.15), s: 0.12, info: 'DynamoDB for the serverless CRUD API, chosen over RDS for scale.' },
-      { name: 'Cognito', p: at(65, 1.35, 0.15), s: 0.11, info: 'Cognito user and identity pools securing NimbusSync photo backups.' },
-      { name: 'S3', p: at(-70, 0.75, -0.85), s: 0.12, info: 'S3 storage for automatic, deduplicated photo backup (NimbusSync).' },
-      { name: 'EC2 · VPC', p: at(125, 1.25, -0.35), s: 0.12, info: 'EC2 in a custom VPC: public app tier, private database tier (CloudBase).' }
+      { name: '.NET Core API', s: 0.2, flow: 'requests in, responses out', info: '.NET Core REST APIs with Dapper: the hub every app and integration talks to.' },
+      { name: 'Flutter App', s: 0.12, flow: 'visits & records', info: 'Dhrishti: the patient-facing Flutter app for records, visits and treatment history.' },
+      { name: 'EMR', s: 0.12, flow: 'clinical records', info: 'Hospital EMR integration, so clinical records stay in sync with the app.' },
+      { name: 'SQL Server', s: 0.12, flow: 'queries & results', info: 'SQL Server / PostgreSQL behind Dapper, with queries tuned for high-traffic endpoints.' },
+      { name: 'EC2 · VPC', s: 0.12, flow: 'private network traffic', info: 'EC2 in a custom VPC: public app tier, private database tier (CloudBase).' },
+      { name: 'DynamoDB', s: 0.12, flow: 'CRUD items', info: 'DynamoDB for the serverless CRUD API, chosen over RDS for scale.' },
+      { name: 'Lambda', s: 0.12, flow: 'function calls', info: '.NET and Python Lambda functions: serverless compute that scales with load.' },
+      { name: 'API Gateway', s: 0.12, flow: 'HTTP requests', info: 'API Gateway in front of serverless Lambda APIs (v1/v2 proxy integrations).' },
+      { name: 'S3', s: 0.12, flow: 'photo backups', info: 'S3 storage for automatic, deduplicated photo backup (NimbusSync).' },
+      { name: 'Cognito', s: 0.12, flow: 'sign-in tokens', info: 'Cognito user and identity pools securing NimbusSync photo backups.' }
     ];
-    const EDGES = [[0, 1], [0, 2], [0, 3], [0, 4], [4, 5], [5, 6], [5, 8], [1, 7], [7, 8], [1, 8], [0, 9], [9, 2]];
+    NODES.forEach((n, i) => {
+      n.p = i === HUB ? { x: 0, y: 0.06, z: 0 } : at((i - 1) * (360 / (NODES.length - 1)), RADIUS, 0);
+    });
+    // One spoke per service, then a few short links between direct neighbours
+    const EDGES = NODES.slice(1).map((n, i) => [i + 1, HUB]).concat([[7, 6], [6, 5], [9, 8], [1, 9]]);
 
-    // Edge curves: quadratic béziers lifted upward and pushed slightly outward
+    // Edge curves: spokes arch gently upward, neighbour links follow the circle
     const curves = EDGES.map(([a, b]) => {
       const A = NODES[a].p, B = NODES[b].p;
+      const spoke = b === HUB;
       const len = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z);
       const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, mz = (A.z + B.z) / 2;
-      const ml = Math.hypot(mx, mz) || 1;
-      return {
-        A, B, len,
-        C: { x: mx + (mx / ml) * 0.15 * len, y: my + 0.35 * len, z: mz + (mz / ml) * 0.15 * len },
-        speed: 0.1 + Math.random() * 0.12,
-        off: Math.random(),
-        dir: Math.random() < 0.5 ? 1 : -1
-      };
+      const out = spoke ? 1 : 1.13;
+      return { A, B, len, spoke, C: { x: mx * out, y: my + (spoke ? 0.2 : 0), z: mz * out } };
     });
+
+    // Packets travelling the curves: accent = into the hub, light = back out
+    const packets = [];
+    curves.forEach((c, e) => {
+      const add = (n, dir, speed) => {
+        const off = (e * 0.37) % 1;
+        for (let k = 0; k < n; k++) packets.push({ e, dir, speed, off: off + k / n });
+      };
+      if (c.spoke) { add(3, 1, 0.17); add(2, -1, 0.13); } else add(1, 1, 0.16);
+    });
+    const TRAIL = 12;
     const bez = (c, t, k) => {
       const u = 1 - t;
       return u * u * c.A[k] + 2 * u * t * c.C[k] + t * t * c.B[k];
@@ -90,26 +103,25 @@
     function build(q) {
       const list = [];
       NODES.forEach((n, i) => {
-        const count = Math.round(q * (120 + 900 * n.s));
+        const count = Math.round(q * (i === HUB ? 420 : 150));
         for (let k = 0; k < count; k++) {
-          const r = n.s * 0.55;
+          const r = n.s * 0.4;
           list.push([n.p.x + gauss() * r, n.p.y + gauss() * r, n.p.z + gauss() * r, 0, i, 0]);
         }
       });
       curves.forEach((c, e) => {
-        const count = Math.round(q * (110 + 210 * c.len));
+        const count = Math.round(q * (c.spoke ? 75 : 45) * c.len);
         for (let k = 0; k < count; k++) {
           const t = Math.random();
-          const j = 0.012 + 0.016 * Math.sin(t * Math.PI); // thicker mid-arc
+          const j = 0.007;
           list.push([bez(c, t, 'x') + gauss() * j, bez(c, t, 'y') + gauss() * j, bez(c, t, 'z') + gauss() * j, 1, e, t]);
         }
       });
-      // Large decorative orbit ring
-      const ringCount = Math.round(q * 1100);
+      // Small halo that marks the hub
+      const ringCount = Math.round(q * 200);
       for (let k = 0; k < ringCount; k++) {
-        const t = Math.random();
-        const a = t * TAU;
-        list.push([Math.cos(a) * 1.65 + gauss() * 0.03, -0.12 + Math.sin(a * 2) * 0.12 + gauss() * 0.03, Math.sin(a) * 1.65 + gauss() * 0.03, 2, -1, t]);
+        const t = Math.random(), a = t * TAU, r = 0.34 + gauss() * 0.006;
+        list.push([Math.cos(a) * r, NODES[HUB].p.y, Math.sin(a) * r, 2, HUB, t]);
       }
 
       N = list.length;
@@ -121,17 +133,20 @@
         ph[i] = Math.random() * TAU;
         sz[i] = Math.random() < 0.08 ? 2 : Math.random() < 0.5 ? 1.4 : 1;
       });
-      buckets = Array.from({ length: 10 }, () => new Float32Array(N * 3));
+      buckets = Array.from({ length: 10 }, () => new Float32Array((N + packets.length * TRAIL) * 3));
     }
 
     // Draw buckets: [base color x 5 alpha levels] + [accent color x 5 alpha levels]
     const LEVELS = [0.12, 0.26, 0.44, 0.66, 0.92];
     let buckets = [];
     const counts = new Int32Array(10);
-    let styles = [];
+    let styles = [], lineStyle = '', lineHot = '', textStyle = '';
     function refreshColors() {
       const base = readColor('--particle', '#d6d6de');
       const accent = readColor('--accent', '#7b78ff');
+      lineStyle = rgba(base, 0.13);
+      lineHot = rgba(accent, 0.6);
+      textStyle = rgba(base, 0.95);
       styles = LEVELS.map(a => rgba(base, a)).concat(LEVELS.map(a => rgba(accent, Math.min(1, a + 0.08))));
     }
 
@@ -151,14 +166,16 @@
       return b;
     });
 
-    // State
+    // State (pitch stays high enough that front and back services never line up)
+    const PITCH_MIN = 0.4, PITCH_MAX = 1.15;
     let w = 0, h = 0, dpr = 1, cx = 0, cy = 0, scale = 1;
-    let yaw = 0.6, pitch = 0.42, vyaw = 0, vpitch = 0, time = 0;
+    let yaw = 0.6, pitch = 0.55, vyaw = 0, vpitch = 0, time = 0;
     let active = -1, labelHover = false, linked = new Set();
     let dragging = false, lastX = 0, lastY = 0;
     let visible = false, raf = 0, last = 0;
     const proj = NODES.map(() => ({ x: 0, y: 0, d: 0, r: 0 }));
-    const pulseA = new Float32Array(curves.length), pulseB = new Float32Array(curves.length);
+    const size = NODES.map(() => ({ w: 0, h: 0 }));
+    let labelFont = '';
     const edgeHot = new Uint8Array(curves.length);
 
     function setActive(i) {
@@ -180,11 +197,21 @@
           const strong = document.createElement('strong');
           strong.textContent = NODES[i].name + ': ';
           infoText.append(strong, NODES[i].info.replace(/^[^:]+:\s*/, ''));
+          const flow = document.createElement('span');
+          flow.className = 'sys-flow';
+          flow.textContent = 'Flow: ' + NODES[i].flow;
+          infoText.append(flow);
         } else {
           infoText.textContent = defaultInfo;
         }
       }
       kick();
+    }
+
+    let sized = false;
+    function measure() {
+      labels.forEach((l, i) => { size[i].w = l.offsetWidth / 2; size[i].h = l.offsetHeight / 2; });
+      labelFont = getComputedStyle(labels[0]).fontFamily;
     }
 
     function resize() {
@@ -195,9 +222,12 @@
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const wide = w > 900;
-      cx = wide ? w * 0.6 : w * 0.5;
-      cy = h * (wide ? 0.46 : 0.5);
-      scale = Math.min(wide ? w * 0.6 : w, h * 1.3) * (wide ? 0.36 : 0.27);
+      cx = wide ? w * 0.68 : w * 0.5;
+      cy = h * (wide ? 0.43 : 0.5);
+      scale = Math.min(wide ? w * 0.6 : w, h * 1.3) * (wide ? 0.33 : 0.27);
+      if (!wide && !sized) pitch = 0.95; // narrow screens: look from higher up so labels fit
+      sized = true;
+      measure();
       const q = w < 560 ? 0.45 : w < 960 ? 0.7 : 1;
       if (q !== quality) { quality = q; build(q); }
       kick();
@@ -212,25 +242,23 @@
       if (!still) time += dt;
       if (!dragging) {
         yaw += vyaw + (still ? 0 : dt * 0.09);
-        pitch = clamp(pitch + vpitch, 0.08, 0.95);
+        pitch = clamp(pitch + vpitch, PITCH_MIN, PITCH_MAX);
         vyaw *= 0.93; vpitch *= 0.9;
       }
       const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch);
       const CAM = 5.2;
 
-      // Pulses travelling along each edge
-      for (let e = 0; e < curves.length; e++) {
-        const c = curves[e];
-        let p = (c.off + time * c.speed * (edgeHot[e] ? 2.2 : 1)) % 1;
-        if (c.dir < 0) p = 1 - p;
-        pulseA[e] = p;
-        pulseB[e] = (p + 0.5) % 1;
-      }
-      const ringP = [(time * 0.035) % 1, (time * 0.035 + 0.33) % 1, (time * 0.035 + 0.66) % 1];
+      const project = (x, y, z) => {
+        const x1 = x * cY - z * sY, z1 = x * sY + z * cY;
+        const y1 = y * cP - z1 * sP, z2 = y * sP + z1 * cP;
+        const k = CAM / (CAM - z2);
+        return { x: cx + x1 * scale * k, y: cy - y1 * scale * k, k, d: clamp((z2 + 1.8) / 3.6, 0, 1) };
+      };
+      const onCurve = (c, t) => project(bez(c, t, 'x'), bez(c, t, 'y'), bez(c, t, 'z'));
 
       counts.fill(0);
       const hasActive = active >= 0;
-      const wob = still ? 0 : 0.006;
+      const wob = still ? 0 : 0.004;
 
       for (let i = 0; i < N; i++) {
         let x = px[i], y = py[i], z = pz[i];
@@ -248,23 +276,17 @@
         let hot = 0;
         const k = kind[i], r = ref[i];
         if (k === 1) {
-          const t = tt[i];
-          const d = Math.min(Math.abs(t - pulseA[r]), Math.abs(t - pulseB[r]));
-          if (d < 0.05) hot = 1 - d / 0.05;
+          alpha *= 0.6;
           if (hasActive) { if (edgeHot[r]) alpha = Math.min(1, alpha * 1.25); else alpha *= 0.28; }
         } else if (k === 0) {
-          if (i % 11 === 0) hot = 0.5;
+          if (i % (r === HUB ? 3 : 9) === 0) hot = 0.5;
           if (hasActive) {
             if (r === active) { alpha = Math.min(1, alpha * 1.3); if (i % 3 === 0) hot = 0.6; }
             else if (!linked.has(r)) alpha *= 0.35;
           }
         } else {
-          const t = tt[i];
-          for (let q = 0; q < 3; q++) {
-            let d = Math.abs(t - ringP[q]); if (d > 0.5) d = 1 - d;
-            if (d < 0.025) hot = Math.max(hot, 1 - d / 0.025);
-          }
-          alpha *= hasActive ? 0.35 : 0.7;
+          hot = 1;
+          if (hasActive && !linked.has(HUB)) alpha *= 0.35;
         }
 
         const isHot = hot > 0.35;
@@ -277,8 +299,40 @@
         counts[b]++;
       }
 
+      // Packets: a bright head with a short fading tail
+      for (const p of packets) {
+        const c = curves[p.e];
+        const head = (p.off + time * p.speed) % 1;
+        const dim = hasActive && !edgeHot[p.e] ? 0.25 : 1;
+        for (let k = 0; k < TRAIL; k++) {
+          const t = head - (k * 0.011) / c.len;
+          if (t < 0) break;
+          const P = onCurve(c, p.dir > 0 ? t : 1 - t);
+          const fade = 1 - k / TRAIL;
+          const a = fade * dim * (0.45 + 0.55 * P.d);
+          const b = (p.dir > 0 ? 5 : 0) + Math.min(4, (a * 5) | 0);
+          const s = (1.2 + 2.2 * fade) * P.k;
+          const o = counts[b] * 3, buf = buckets[b];
+          buf[o] = P.x - s / 2; buf[o + 1] = P.y - s / 2; buf[o + 2] = s;
+          counts[b]++;
+        }
+      }
+
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'source-over';
+      // Thin guide line under every connection
+      curves.forEach((c, e) => {
+        ctx.beginPath();
+        for (let k = 0; k <= 24; k++) {
+          const P = onCurve(c, k / 24);
+          if (k) ctx.lineTo(P.x, P.y); else ctx.moveTo(P.x, P.y);
+        }
+        ctx.globalAlpha = hasActive && !edgeHot[e] ? 0.4 : 1;
+        ctx.strokeStyle = edgeHot[e] ? lineHot : lineStyle;
+        ctx.lineWidth = edgeHot[e] ? 1.4 : 1;
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
       for (let b = 0; b < 10; b++) {
         if (b === 5) ctx.globalCompositeOperation = 'lighter';
         const n = counts[b];
@@ -289,22 +343,39 @@
       }
       ctx.globalCompositeOperation = 'source-over';
 
-      // Project node centres and place labels
+      // Project node centres; labels sit on the outer side of each service, away from the hub
+      const H = project(NODES[HUB].p.x, NODES[HUB].p.y, NODES[HUB].p.z);
       NODES.forEach((n, i) => {
-        const { x, y, z } = n.p;
-        const x1 = x * cY - z * sY, z1 = x * sY + z * cY;
-        const y1 = y * cP - z1 * sP, z2 = y * sP + z1 * cP;
-        const persp = CAM / (CAM - z2);
+        const Q = project(n.p.x, n.p.y, n.p.z);
         const P = proj[i];
-        P.x = cx + x1 * scale * persp;
-        P.y = cy - y1 * scale * persp;
-        P.r = n.s * scale * persp;
-        P.d = clamp((z2 + 1.8) / 3.6, 0, 1);
+        P.x = Q.x; P.y = Q.y; P.d = Q.d;
+        P.r = n.s * scale * Q.k;
+        let ux = 0, uy = -1;
+        if (i !== HUB) {
+          const dx = P.x - H.x, dy = P.y - H.y, m = Math.hypot(dx, dy) || 1;
+          ux = dx / m; uy = dy / m;
+        }
+        const lx = clamp(P.x + ux * (P.r + size[i].w), size[i].w + 2, w - size[i].w - 2);
+        const ly = clamp(P.y + uy * (P.r + size[i].h + 4), size[i].h + 2, h - size[i].h - 2);
         const l = labels[i];
-        l.style.transform = `translate3d(${P.x.toFixed(1)}px, ${(P.y - P.r * 0.9 - 8).toFixed(1)}px, 0) translate(-50%, -100%)`;
-        l.style.zIndex = String(Math.round(P.d * 100));
-        l.style.setProperty('--depth', (0.45 + 0.55 * P.d).toFixed(2));
+        l.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        l.style.zIndex = String(i === HUB ? 101 : Math.round(P.d * 100));
+        l.style.setProperty('--depth', (i === HUB ? 1 : 0.6 + 0.4 * P.d).toFixed(2));
       });
+
+      // Name what is flowing on the selected service's spoke
+      if (hasActive && active !== HUB) {
+        const P = onCurve(curves[active - 1], 0.42);
+        const text = NODES[active].flow;
+        ctx.font = `500 12px ${labelFont}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(text).width + 16;
+        ctx.fillStyle = 'rgba(6,6,8,.85)';
+        ctx.fillRect(P.x - tw / 2, P.y - 11, tw, 22);
+        ctx.fillStyle = textStyle;
+        ctx.fillText(text, P.x, P.y);
+      }
 
       const moving = !still || dragging || Math.abs(vyaw) > 1e-4 || Math.abs(vpitch) > 1e-4;
       if (moving) kick();
@@ -332,7 +403,7 @@
         lastX = e.clientX; lastY = e.clientY;
         vyaw = dx * 0.006; vpitch = dy * 0.004;
         yaw += vyaw;
-        pitch = clamp(pitch + vpitch, 0.08, 0.95);
+        pitch = clamp(pitch + vpitch, PITCH_MIN, PITCH_MAX);
         kick();
         return;
       }
@@ -361,6 +432,7 @@
     if ('ResizeObserver' in window) new ResizeObserver(resize).observe(stage);
     else window.addEventListener('resize', resize);
     resize();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); kick(); });
 
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(entries => {

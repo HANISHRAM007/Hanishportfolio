@@ -2355,6 +2355,13 @@ body.theme-purple {
   font-weight: 600;
 }
 
+/* what travels between the selected service and the hub */
+.sys-flow {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
 .sys-dot {
   flex: none;
   width: 8px;
